@@ -88,6 +88,20 @@ class TestSecretDetection:
         # "sk" alone or "sk-foo" (short) should not trigger
         assert not _contains_secret("I asked about sk")
 
+    @pytest.mark.parametrize("text", [
+        "open risk-assessment-spreadsheet-2026.xlsx",
+        "refactor task-scheduler-configuration.yaml",
+        "why is disk-usage-analyzer-report.txt empty",
+        "summarize https://example.com/desk-setup-for-remote-developers",
+    ])
+    def test_ignores_words_ending_in_sk(self, text):
+        assert not _contains_secret(text)
+
+    @pytest.mark.parametrize("prefix", ["key=", '"', "MY_", "\\n", "%3D", "\x1b[0m"])
+    @pytest.mark.parametrize("key", ["sk-" + "a1B2" * 8, "sk-proj-Ab1-" + "a1B2" * 8])
+    def test_detects_sk_key_next_to_other_text(self, prefix, key):
+        assert _contains_secret(prefix + key)
+
     def test_ignores_prose_with_key_word(self):
         assert not _contains_secret("the key insight is that we need to refactor")
 
@@ -271,6 +285,16 @@ class TestClaudeCodeImporter:
         assert messages[0]["task_input"] == "sort my slack messages by topic"
         assert messages[0]["source"] == "claude-code"
         assert messages[0]["project"] == "/test"
+
+    def test_keeps_prompt_with_hyphenated_file_name(self, tmp_path):
+        prompt = "Refactor task-scheduler-configuration.yaml to run nightly"
+        history = tmp_path / "history.jsonl"
+        history.write_text(json.dumps({"display": prompt, "sessionId": "abc"}) + "\n")
+
+        with patch.object(ClaudeCodeImporter, "HISTORY_PATH", history):
+            messages = ClaudeCodeImporter.extract_messages()
+
+        assert [m["task_input"] for m in messages] == [prompt]
 
     def test_handles_missing_file(self, tmp_path):
         with patch.object(ClaudeCodeImporter, "HISTORY_PATH", tmp_path / "nonexistent.jsonl"):

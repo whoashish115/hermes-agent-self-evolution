@@ -61,7 +61,10 @@ SECRET_PATTERNS = re.compile(
     r'('
     r'sk-ant-api\S+'           # Anthropic API keys
     r'|sk-or-v1-\S+'          # OpenRouter API keys
-    r'|sk-\S{20,}'            # Generic OpenAI-style keys (20+ chars after sk-)
+    r'|(?<![a-z0-9])sk-\S{20,}'  # Generic OpenAI-style keys (20+ chars after sk-)
+    # After a letter or digit, "sk-" is usually a word such as "task-" or "risk-".
+    # Require an unbroken key-like run, so keys glued to other text still match.
+    r'|sk-(?:[a-z0-9]+[-_]+){0,40}[a-z0-9]{20}'
     r'|authorization["\x27]?\s*:\s*["\x27]?(?:bearer|basic)\s+\S+'
     r'|github_pat_\S+'
     r'|gho_\S+'
